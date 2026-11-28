@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Juno Overlay</title>
+<style>
+  :root {
+    --blue: #0A84FF;
+    --glass: rgba(30,30,32,.96);
+    --hair: rgba(255,255,255,.09);
+    --t1: #F5F5F7;
+    --t2: #A1A1A6;
+    --t3: #6E6E73;
+    --shadow: 0 12px 40px rgba(0,0,0,.35);
+    --ease: cubic-bezier(.2,.8,.2,1);
+    --chip-top: 84px;
+  }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: transparent; overflow: hidden;
+    pointer-events: none; user-select: none; -webkit-user-select: none;
+    cursor: default;
+    font-family: -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  * { pointer-events: none !important; box-sizing: border-box; }
+
+  /* ---------- edge line ---------- */
+  #edge {
+    position: fixed; inset: 0;
+    opacity: 0; transition: opacity 200ms var(--ease);
+    box-shadow:
+      inset 0 0 0 2px rgba(10,132,255,.7),
+      inset 0 0 4px 2px rgba(10,132,255,.22);
+  }
+  body.operating #edge { opacity: 1; }
+
+  /* ---------- status chip ---------- */
+  #chip {
+    position: fixed; left: 50%; top: var(--chip-top);
+    transform: translate(-50%, -4px);
+    opacity: 0;
+    transition: opacity 200ms var(--ease), transform 200ms var(--ease), top 220ms var(--ease);
+    display: flex; align-items: center; gap: 8px;
+    height: 30px;
+    padding: 0 7px 0 12px;
+    border-radius: 22px;
+    background: var(--glass);
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    box-shadow: inset 0 0 0 1px var(--hair), var(--shadow);
+    font: 400 12px/1 -apple-system, "SF Pro Text", sans-serif;
+    letter-spacing: -0.005em;
+    color: var(--t1);
+    white-space: nowrap;
+  }
+  body.operating #chip { opacity: 1; transform: translate(-50%, 0); }
+  #chip .dot {
+    width: 6px; height: 6px; border-radius: 50%; flex: none;
+    background: var(--blue);
+    animation: dotPulse 1.2s ease-in-out infinite;
+  }
+  @keyframes dotPulse { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
+  #chip-label { font-weight: 600; color: var(--t1); }
+  #chip-caption {
+    max-width: 360px; overflow: hidden; text-overflow: ellipsis;
+    color: var(--t2);
+  }
+  #chip-caption:empty { display: none; }
+  #chip-caption.swap { animation: capIn 200ms var(--ease); }
+  @keyframes capIn { from { opacity: 0; } to { opacity: 1; } }
+  #chip .esc-cap {
+    margin-left: 2px;
+    padding: 3px 6px;
+    border-radius: 5px;
+    background: rgba(255,255,255,.06);
+    box-shadow: inset 0 0 0 1px var(--hair);
+    font: 500 10.5px/1 ui-monospace, "SF Mono", Menlo, monospace;
+    color: var(--t2);
+  }
+
+  /* boot: no perimeter sweep; the Island handles the greeting */
+  #boot { display: none; }
+
+  /* ---------- canvas fx (click rings, drag line, scroll) ---------- */
+  #fx { position: fixed; inset: 0; width: 100%; height: 100%; }
+
+  /* ---------- collaborator cursor ---------- */
+  #cursor {
+    position: fixed; left: 0; top: 0; z-index: 6;
+    opacity: 0;
+    transition: opacity 200ms var(--ease);
+    will-change: transform, opacity;
+  }
+  #cursor.on { opacity: 1; }
+  #cursor svg {
+    display: block; width: 18px; height: 18px; overflow: visible;
+    filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.35));
+  }
+  #cursor-row {
+    position: absolute; left: 13px; top: 17px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  #cursor-tag {
+    max-width: 320px; overflow: hidden; text-overflow: ellipsis;
+    padding: 3px 7px 4px;
+    border-radius: 6px;
+    background: var(--blue);
+    box-shadow: 0 1px 3px rgba(0,0,0,.25);
+    color: #fff;
+    font: 600 11px/1.15 -apple-system, "SF Pro Text", sans-serif;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+  #cursor-keys {
+    display: flex; gap: 3px;
+    padding: 3px;
+    border-radius: 7px;
+    background: var(--glass);
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    box-shadow: inset 0 0 0 1px var(--hair), 0 4px 14px rgba(0,0,0,.3);
+    opacity: 0; transform: translateX(-4px);
+    transition: opacity 180ms var(--ease), transform 180ms var(--ease);
+  }
+  #cursor-keys:empty { display: none; }
+  #cursor-keys.on { opacity: 1; transform: none; }
+
+  .cap {
+    min-width: 20px; padding: 3px 5px; border-radius: 4px; text-align: center;
+    background: rgba(255,255,255,.07);
+    box-shadow: inset 0 0 0 1px var(--hair);
+    font: 500 11px/1.15 -apple-system, "SF Pro Text", sans-serif; color: var(--t1);
+  }
+  .keys { display: flex; gap: 4px; }
+
+  /* ---------- fallback toast (no cursor on screen) ---------- */
+  .toast {
+    position: fixed;
+    max-width: 380px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--glass);
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    box-shadow: inset 0 0 0 1px var(--hair), var(--shadow);
+    color: var(--t1);
+    font: 400 13px/1.35 -apple-system, "SF Pro Text", sans-serif;
+    opacity: 0; transform: translateY(4px);
+    transition: opacity 200ms var(--ease), transform 200ms var(--ease);
+    overflow: hidden;
+  }
+  .toast.in { opacity: 1; transform: none; }
+  .toast .k { display: block; margin-bottom: 3px; font: 400 12px/1.2 -apple-system, "SF Pro Text", sans-serif; color: var(--t2); }
+  .toast .t { white-space: pre-wrap; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .toast .caret { display: none; }
+
+  /* ---------- answer cards ---------- */
+  .card-stack {
+    position: fixed; top: 50%; width: 340px;
+    transform: translateY(-50%);
+    display: flex; flex-direction: column; gap: 10px;
+    z-index: 4;
+  }
+  #cards-right { right: 24px; }
+  #cards-center { left: 50%; transform: translate(-50%, -50%); }
+
+  .answer-card {
+    width: 100%;
+    border-radius: 14px;
+    background: var(--glass);
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    box-shadow: inset 0 0 0 1px var(--hair), var(--shadow);
+    opacity: 0;
+    transform: translateX(8px);
+    transition: opacity 220ms var(--ease), transform 220ms var(--ease);
+    overflow: hidden;
+  }
+  #cards-center .answer-card { transform: translateY(8px); }
+  .answer-card.in, #cards-center .answer-card.in { opacity: 1; transform: none; }
+  .answer-card.out { opacity: 0; transform: translateX(8px); }
+  #cards-center .answer-card.out { transform: translateY(8px); }
+  .answer-card-inner { padding: 14px 16px 15px; }
+  .card-kicker, .card-rule { display: none; }
+  .card-title {
+    color: var(--t1);
+    font: 600 15px/1.3 -apple-system, "SF Pro Text", sans-serif;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  .card-bullets {
+    list-style: none;
+    margin: 9px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+  }
+  .card-bullets li {
+    position: relative;
+    padding-left: 14px;
+    color: var(--t1);
+    font: 400 13px/1.4 -apple-system, "SF Pro Text", sans-serif;
+    letter-spacing: -0.005em;
+  }
+  .card-stack { max-height: calc(100vh - 140px); overflow: hidden; justify-content: flex-end; }
+  .diagram svg { max-height: 46vh; }
+  .answer-card.rich { width: 400px; }
+  .answer-card.wide { width: 520px; }
+  .diagram .dnode { animation: dpop 420ms cubic-bezier(.16,1,.3,1) both; }
+  @keyframes dpop { from { opacity: 0; transform-origin: center; scale: .6; } to { opacity: 1; scale: 1; } }
+  .diagram .dlabel { fill: #F5F5F7; font: 600 13px -apple-system, "SF Pro Text", sans-serif; }
+  .diagram .dsub { fill: #A1A1A6; font: 400 10.5px -apple-system, "SF Pro Text", sans-serif; }
+  .diagram .elabel { opacity: 0; animation: fadeInT 300ms both; }
+  @keyframes fadeInT { to { opacity: 1; } }
+  .diagram .dedge { transition: stroke-dashoffset 600ms cubic-bezier(.65,0,.35,1); }
+  .sketch svg { color: #F5F5F7; }
+  #sketch-layer { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 5; }
+  .sketch-card { width: min(880px, 72vw); opacity: 1; transform: none; animation: sketchIn 360ms cubic-bezier(.16,1,.3,1) both; }
+  .sketch-card.out { animation: sketchOut 280ms ease both; }
+  @keyframes sketchIn { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
+  @keyframes sketchOut { to { opacity: 0; transform: translateY(8px) scale(.98); } }
+  .sketch-card .answer-card-inner { padding: 18px 22px 20px; }
+  .sketch-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .sketch-card .card-title { font-size: 18px; }
+  .sketch-live { font: 500 11.5px -apple-system, sans-serif; color: #0A84FF; display: inline-flex; align-items: center; gap: 6px; }
+  .sketch-live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #0A84FF; animation: livePulse 1s ease-in-out infinite; }
+  .sketch-live.done { color: #30D158; } .sketch-live.done::before { background: #30D158; animation: none; }
+  @keyframes livePulse { 50% { opacity: .25; } }
+  .sketch-stage { margin-top: 12px; aspect-ratio: 760 / 440; width: 100%; }
+  .sketch-stage svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .sketch-stage svg text { font-family: -apple-system, "SF Pro Text", sans-serif; }
+  .sketch svg text { fill: #F5F5F7; font-family: -apple-system, "SF Pro Text", sans-serif; }
+  #cards-right:has(.rich), #cards-center:has(.rich) { width: 400px; }
+  #cards-right:has(.wide), #cards-center:has(.wide) { width: 520px; }
+  .card-sub { margin-top: 3px; color: var(--t2); font: 400 12.5px/1.35 -apple-system, "SF Pro Text", sans-serif; }
+  .card-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin-top: 12px; }
+  .stat { background: rgba(255,255,255,.045); border-radius: 10px; padding: 9px 11px 10px; box-shadow: inset 0 0 0 1px var(--hair); }
+  .stat-v { color: var(--t1); font: 600 22px/1.1 -apple-system, "SF Pro Display", sans-serif; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .stat-l { margin-top: 3px; color: var(--t2); font: 400 11.5px/1.25 -apple-system, "SF Pro Text", sans-serif; }
+  .stat-d { margin-top: 2px; font: 500 11px/1.2 -apple-system, sans-serif; }
+  .stat-d.up { color: #30D158; } .stat-d.down { color: #FF453A; }
+  .card-chart { margin-top: 12px; }
+  .card-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .card-chart .axis { stroke: rgba(255,255,255,.08); stroke-width: 1; }
+  .card-chart .lbl { fill: var(--t2); font: 400 10.5px -apple-system, sans-serif; }
+  .card-chart .val { fill: var(--t1); font: 600 10.5px -apple-system, sans-serif; font-variant-numeric: tabular-nums; opacity: 0; transition: opacity 300ms 500ms; }
+  .answer-card.in .card-chart .val { opacity: 1; }
+  .card-chart .bar { fill: var(--blue); transform-box: fill-box; transform-origin: bottom; transform: scaleY(0); transition: transform 650ms cubic-bezier(.16,1,.3,1); }
+  .card-chart .bar.dim { fill: rgba(10,132,255,.45); }
+  .answer-card.in .card-chart .bar { transform: scaleY(1); }
+  .card-chart .hbar { fill: var(--blue); transform-box: fill-box; transform-origin: left; transform: scaleX(0); transition: transform 650ms cubic-bezier(.16,1,.3,1); }
+  .answer-card.in .card-chart .hbar { transform: scaleX(1); }
+  .card-chart .line { fill: none; stroke: var(--blue); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: stroke-dashoffset 1100ms cubic-bezier(.65,0,.35,1); }
+  .card-chart .area { fill: rgba(10,132,255,.12); opacity: 0; transition: opacity 600ms 600ms; }
+  .answer-card.in .card-chart .area { opacity: 1; }
+  .card-chart .dot { fill: var(--blue); stroke: #1e1e20; stroke-width: 2; opacity: 0; transition: opacity 250ms; }
+  .answer-card.in .card-chart .dot { opacity: 1; }
+  .card-chart .seg { fill: none; stroke-width: 14; transition: stroke-dashoffset 900ms cubic-bezier(.65,0,.35,1); }
+  .donut-wrap { display: flex; align-items: center; gap: 14px; }
+  .donut-wrap svg { width: 120px; flex: none; }
+  .legend { display: grid; gap: 5px; font: 400 12px/1.3 -apple-system, sans-serif; color: var(--t1); }
+  .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 7px; vertical-align: 0; }
+  .legend b { color: var(--t2); font-weight: 400; margin-left: 4px; }
+  .card-table { width: 100%; margin-top: 12px; border-collapse: collapse; font: 400 12.5px/1.35 -apple-system, sans-serif; }
+  .card-table th { text-align: left; color: var(--t2); font-weight: 500; padding: 0 8px 6px 0; border-bottom: 1px solid var(--hair); }
+  .card-table td { color: var(--t1); padding: 6px 8px 6px 0; border-bottom: 1px solid rgba(255,255,255,.05); font-variant-numeric: tabular-nums; }
+  .card-table tr:last-child td { border-bottom: 0; }
+  .card-table tr { opacity: 0; transform: translateY(4px); transition: opacity 260ms, transform 260ms; }
+  .answer-card.in .card-table tr { opacity: 1; transform: none; }
+  .card-bullets li::before {
+    content: "";
+    position: absolute; left: 1px; top: calc(.7em - 2px);
+    width: 4px; height: 4px; border-radius: 50%;
+    background: var(--t3);
+  }
+</style>
+</head>
+<body>
+<div id="sketch-layer"></div>
+  <div id="edge"></div>
+  <div id="boot"></div>
+  <canvas id="fx"></canvas>
+  <div id="cards-right" class="card-stack" aria-hidden="true"></div>
+  <div id="cards-center" class="card-stack" aria-hidden="true"></div>
+  <div id="chip"><span class="dot"></span><span id="chip-label">Juno</span><span id="chip-caption"></span><span class="esc-cap">esc</span></div>
+  <div id="layer"></div>
+  <div id="cursor" aria-hidden="true">
+    <svg viewBox="0 0 18 18"><path d="M3.5 1.5 L3.5 15.2 L6.9 12 L9.1 17 L11.4 16 L9.3 11.1 L14 11.1 Z" fill="#fff" stroke="#000" stroke-width="1" stroke-linejoin="round"/></svg>
+    <div id="cursor-row"><span id="cursor-tag">Juno</span><span id="cursor-keys"></span></div>
+  </div>
+  <script type="module" src="./overlay.js"></script>
+  <script type="module" src="./guide.js"></script>
+</body>
+</html>

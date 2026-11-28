@@ -1,0 +1,17 @@
+{
+  "name": "juno",
+  "version": "0.1.0",
+  "description": "Juno, a voice-first operator for your Mac. Built on OpenAI Realtime + Computer Use.",
+  "main": "main/main.js",
+  "type": "commonjs",
+  "private": true,
+  "scripts": {
+    "hands": "bash hands/build.sh",
+    "start": "bash hands/build.sh && bash hands/build-wake.sh && bash hands/build-ax.sh && open -n --stdout /tmp/juno.log --stderr /tmp/juno.log -a \"$PWD/node_modules/electron/dist/Electron.app\" --args \"$PWD\"",
+    "dev": "electron .",
+    "stop": "pkill -f 'electron/dist/Electron.app/Contents/MacOS/Electron' || true"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0"
+  }
+}
