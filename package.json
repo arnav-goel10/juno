@@ -9,7 +9,8 @@
     "hands": "bash hands/build.sh",
     "start": "bash hands/build.sh && bash hands/build-wake.sh && bash hands/build-ax.sh && open -n --stdout /tmp/juno.log --stderr /tmp/juno.log -a \"$PWD/node_modules/electron/dist/Electron.app\" --args \"$PWD\"",
     "dev": "electron .",
-    "stop": "pkill -f 'electron/dist/Electron.app/Contents/MacOS/Electron' || true"
+    "stop": "pkill -f 'electron/dist/Electron.app/Contents/MacOS/Electron' || true",
+    "record": "bash hands/build.sh && bash hands/build-wake.sh && bash hands/build-ax.sh && open -n --env JUNO_HIDE_HUD=1 --stdout /tmp/juno.log --stderr /tmp/juno.log -a \"$PWD/node_modules/electron/dist/Electron.app\" --args \"$PWD\""
   },
   "devDependencies": {
     "electron": "^45.5.0"
