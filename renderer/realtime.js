@@ -559,6 +559,17 @@ export class RealtimeLink {
     }
     this.audioEl.srcObject = stream;
     this.audioEl.play().catch(() => {});
+    // Recording mode: save Juno's voice to ~/.juno/recordings so it can be merged into a screen recording.
+    try {
+      if (this.juno && this.juno.recordMode && typeof MediaRecorder !== 'undefined') {
+        if (this.voiceRec && this.voiceRec.state !== 'inactive') this.voiceRec.stop();
+        const start = Date.now();
+        const rec = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus' });
+        rec.ondataavailable = async (ev) => { if (ev.data && ev.data.size) this.juno.audioChunk(start, await ev.data.arrayBuffer()); };
+        rec.start(1000);
+        this.voiceRec = rec;
+      }
+    } catch (err) { console.warn('[juno] voice recorder', err); }
     const ctx = this._ensureAudioCtx();
     if (!ctx) return;
     try {

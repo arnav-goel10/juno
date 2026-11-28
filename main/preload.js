@@ -21,6 +21,8 @@ contextBridge.exposeInMainWorld('juno', {
   quit: () => ipcRenderer.send('juno:quit'),
   hide: () => ipcRenderer.send('juno:hide'),
   show: () => ipcRenderer.send('juno:show'),
+  recordMode: (() => { try { return !!ipcRenderer.sendSync('juno:recordMode'); } catch { return false; } })(),
+  audioChunk: (start, buf) => ipcRenderer.send('juno:audioChunk', { start, buf }),
   abort: () => ipcRenderer.send('juno:abort'),
   setMicState: (on) => ipcRenderer.send('juno:micState', !!on),
   trace: (rec) => ipcRenderer.send('juno:trace', rec && typeof rec === 'object' ? rec : { note: String(rec) }),

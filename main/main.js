@@ -544,6 +544,14 @@ function registerIpc() {
   });
   ipcMain.on('juno:quit', () => app.quit());
   ipcMain.on('juno:hide', () => hideIsland());
+  ipcMain.on('juno:recordMode', (e) => { e.returnValue = process.env.JUNO_HIDE_HUD === '1'; });
+  ipcMain.on('juno:audioChunk', (_e, msg) => {
+    try {
+      const dir = path.join(config.junoDir, 'recordings');
+      fs.mkdirSync(dir, { recursive: true });
+      fs.appendFileSync(path.join(dir, `juno-${Number(msg.start)}.webm`), Buffer.from(msg.buf));
+    } catch (err) { console.warn('[juno] audio chunk', err && err.message); }
+  });
   ipcMain.on('juno:show', () => { if (alive(island) && !island.isVisible()) showIsland(); });
   ipcMain.on('juno:abort', () => abortCurrent());
   ipcMain.on('juno:micState', (_e, on) => writeWake(on ? 'pause' : 'resume'));
