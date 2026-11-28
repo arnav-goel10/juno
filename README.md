@@ -64,7 +64,7 @@ On first launch, allow Microphone, Accessibility, Screen Recording, Speech Recog
 
 - Voice: `gpt-realtime-2.1` (voice Marin)
 - Computer Use and vision: `gpt-6.2-sol`
-- Drawings: `gpt-6-luna`, web search: `gpt-5.4-mini`
+- Drawings and web search: `gpt-5.4-mini`
 
 All of them can be changed with `JUNO_REALTIME_MODEL`, `JUNO_CU_MODEL`, `JUNO_DRAW_MODEL` and `JUNO_SEARCH_MODEL`.
 

@@ -31,7 +31,7 @@ async function drawStream(args, ctx) {
     const res = await fetch(base + '/responses', {
       method: 'POST', signal,
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: process.env.JUNO_DRAW_MODEL || 'gpt-6-luna', instructions: DRAW_STYLE, input: `Draw: ${prompt}`, stream: true }),
+      body: JSON.stringify({ model: process.env.JUNO_DRAW_MODEL || 'gpt-5.4-mini', instructions: DRAW_STYLE, input: `Draw: ${prompt}`, reasoning: { effort: 'low' }, stream: true }),
     });
     if (!res.ok || !res.body) throw new Error(`OpenAI API error ${res.status}: ${(await res.text()).slice(0, 200)}`);
     const dec = new TextDecoder(); let buf = ''; let last = 0;
@@ -47,7 +47,7 @@ async function drawStream(args, ctx) {
         else if (ev.type === 'error' || ev.type === 'response.failed') throw new Error((ev.error && ev.error.message) || 'drawing failed');
       }
       const now = Date.now();
-      if (now - last > 220 && text.includes('<svg')) { last = now; ov({ type: 'sketch', id, title, svg: text }); }
+      if (now - last > 140 && text.includes('<svg')) { last = now; ov({ type: 'sketch', id, title, svg: text }); }
     }
     const i = text.indexOf('<svg'); const j = text.lastIndexOf('</svg>');
     if (i < 0 || j < 0) throw new Error('no SVG returned');
