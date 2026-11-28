@@ -217,7 +217,7 @@
   .diagram .dedge { transition: stroke-dashoffset 600ms cubic-bezier(.65,0,.35,1); }
   .sketch svg { color: #F5F5F7; }
   #sketch-layer { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 5; }
-  .sketch-card { width: min(880px, 72vw); opacity: 1; transform: none; animation: sketchIn 360ms cubic-bezier(.16,1,.3,1) both; }
+  .answer-card.sketch-card, .answer-card.rich.sketch-card { width: min(900px, 74vw) !important; max-width: none; opacity: 1; transform: none; animation: sketchIn 360ms cubic-bezier(.16,1,.3,1) both; }
   .sketch-card.out { animation: sketchOut 280ms ease both; }
   @keyframes sketchIn { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
   @keyframes sketchOut { to { opacity: 0; transform: translateY(8px) scale(.98); } }
